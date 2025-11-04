@@ -1,0 +1,225 @@
+from flask import Flask, request, redirect, url_for, flash, render_template_string
+
+app = Flask(__name__)
+app.secret_key = 'secretkey'
+
+# Sample data
+events = [
+    {"title":"Hackathon 2025","desc":"24-hour coding challenge.","date":"2025-11-10","venue":"Hall A","limit":5,"registered":[]},
+    {"title":"Robotics Expo","desc":"Robotics showcase.","date":"2025-11-12","venue":"Hall B","limit":5,"registered":[]},
+    {"title":"Tech Talk","desc":"Talk on emerging tech.","date":"2025-11-15","venue":"Hall C","limit":5,"registered":[]}
+]
+
+# Home Page
+@app.route('/')
+def home():
+    return render_template_string('''
+    <html>
+    <head><title>Pragati Engineering College Events</title></head>
+    <body style="text-align:center; background:#004080; color:white;">
+        <h1>Pragati Engineering College</h1>
+        <img src="https://upload.wikimedia.org/wikipedia/en/thumb/7/7e/Pragati_Engineering_College_Logo.png/220px-Pragati_Engineering_College_Logo.png" width="80">
+        <h2>Welcome to Pragati Engineering College Events</h2>
+        <a href="{{ url_for('student_regnum') }}"><button>Student</button></a>
+        <a href="{{ url_for('faculty_regnum') }}"><button>Faculty</button></a>
+    </body>
+    </html>
+    ''')
+
+# Student Registration Number Page
+@app.route('/student', methods=['GET','POST'])
+def student_regnum():
+    if request.method == 'POST':
+        regnum = request.form['regnum'].upper()
+        if regnum.startswith("24A") or regnum.startswith("25A"):
+            return redirect(url_for('student_events', student_id=regnum))
+        else:
+            flash("Invalid Registration Number. Only 24A or 25A allowed.")
+    return render_template_string('''
+    <html>
+    <head><title>Student Login</title></head>
+    <body style="text-align:center; background:#004080; color:white;">
+        <h2>Enter Your Registration Number</h2>
+        <form method="post">
+            <input type="text" name="regnum" required placeholder="e.g., 24A123"><br><br>
+            <button type="submit">Next</button>
+            <a href="{{ url_for('home') }}"><button type="button">Previous</button></a>
+        </form>
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            <ul style="color:yellow;">{% for msg in messages %}<li>{{msg}}</li>{% endfor %}</ul>
+          {% endif %}
+        {% endwith %}
+    </body>
+    </html>
+    ''')
+
+# Student Events Page
+@app.route('/student/<student_id>')
+def student_events(student_id):
+    return render_template_string('''
+    <html>
+    <head><title>Upcoming Events</title></head>
+    <body style="text-align:center; background:#004080; color:white;">
+        <h2>Upcoming Events</h2>
+        {% for ev in events %}
+        <div style="background:rgba(255,255,255,0.15); padding:10px; margin:10px; display:inline-block;">
+            <h3>{{ev.title}}</h3>
+            <p>{{ev.desc}}</p>
+            <p><b>Date:</b> {{ev.date}} | <b>Venue:</b> {{ev.venue}}</p>
+            <p><b>Registered:</b> {{ ev.registered|length }}/{{ev.limit}}</p>
+        </div>
+        {% endfor %}
+        <br>
+        <a href="{{ url_for('student_regnum') }}"><button>Previous</button></a>
+        <a href="{{ url_for('register_event', student_id=student_id) }}"><button>Next</button></a>
+    </body>
+    </html>
+    ''', events=events, student_id=student_id)
+
+# Student Registration Form
+@app.route('/register/<student_id>', methods=['GET','POST'])
+def register_event(student_id):
+    if request.method == 'POST':
+        name = request.form['name']
+        email = request.form['email']
+        phone = request.form['phone']
+        selected_event = request.form['event']
+        # Find event
+        ev = next((e for e in events if e["title"]==selected_event), None)
+        if ev:
+            if any(st["id"]==student_id for st in ev["registered"]):
+                flash(f"You are already registered for {selected_event}!")
+            elif len(ev["registered"]) >= ev["limit"]:
+                flash("Event is full!")
+            else:
+                ev["registered"].append({"name":name,"email":email,"id":student_id,"phone":phone})
+                flash(f"Thank you for registering! Registration for {selected_event} successful.")
+                return redirect(url_for('student_events', student_id=student_id))
+    return render_template_string('''
+    <html>
+    <head><title>Register for Event</title></head>
+    <body style="text-align:center; background:#004080; color:white;">
+        <h2>Register for Event</h2>
+        <form method="post">
+            <input type="text" name="name" placeholder="Your Name" required><br>
+            <input type="email" name="email" placeholder="Your Email" required><br>
+            <input type="text" name="student_id" value="{{student_id}}" readonly><br>
+            <input type="text" name="phone" placeholder="Phone Number" required><br>
+            <select name="event" required>
+                <option value="">Select Event</option>
+                {% for ev in events %}
+                  {% if ev.registered|length < ev.limit %}
+                    <option value="{{ev.title}}">{{ev.title}}</option>
+                  {% endif %}
+                {% endfor %}
+            </select><br><br>
+            <button type="submit">Register</button>
+        </form>
+        <a href="{{ url_for('student_events', student_id=student_id) }}"><button>Previous</button></a>
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            <ul style="color:yellow;">{% for msg in messages %}<li>{{msg}}</li>{% endfor %}</ul>
+          {% endif %}
+        {% endwith %}
+    </body>
+    </html>
+    ''', events=events, student_id=student_id)
+
+# Faculty Registration Number Page
+@app.route('/faculty', methods=['GET','POST'])
+def faculty_regnum():
+    if request.method == 'POST':
+        regnum = request.form['regnum'].upper()
+        if regnum.startswith("PHB"):
+            return redirect(url_for('faculty_students', faculty_id=regnum))
+        else:
+            flash("Invalid Faculty Registration Number. Only PHB allowed.")
+    return render_template_string('''
+    <html>
+    <head><title>Faculty Login</title></head>
+    <body style="text-align:center; background:#004080; color:white;">
+        <h2>Enter Faculty Registration Number</h2>
+        <form method="post">
+            <input type="text" name="regnum" placeholder="e.g., PHB001" required><br><br>
+            <button type="submit">Next</button>
+            <a href="{{ url_for('home') }}"><button type="button">Previous</button></a>
+        </form>
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            <ul style="color:yellow;">{% for msg in messages %}<li>{{msg}}</li>{% endfor %}</ul>
+          {% endif %}
+        {% endwith %}
+    </body>
+    </html>
+    ''')
+
+# Faculty Registered Students Page
+@app.route('/faculty/<faculty_id>')
+def faculty_students(faculty_id):
+    return render_template_string('''
+    <html>
+    <head><title>Registered Students</title></head>
+    <body style="background:#004080; color:white; text-align:center;">
+        <h2>Registered Students</h2>
+        <table border="1" style="margin:auto; background:rgba(255,255,255,0.15); color:white;">
+        <tr><th>Name</th><th>Email</th><th>Student ID</th><th>Phone</th><th>Event</th></tr>
+        {% for ev in events %}
+          {% for st in ev.registered %}
+          <tr>
+            <td>{{st.name}}</td><td>{{st.email}}</td><td>{{st.id}}</td><td>{{st.phone}}</td><td>{{ev.title}}</td>
+          </tr>
+          {% endfor %}
+        {% endfor %}
+        </table>
+        <br>
+        <a href="{{ url_for('faculty_regnum') }}"><button>Previous</button></a>
+        <a href="{{ url_for('faculty_add_event', faculty_id=faculty_id) }}"><button>Next</button></a>
+    </body>
+    </html>
+    ''', events=events, faculty_id=faculty_id)
+
+# Faculty Add Event Page
+@app.route('/faculty/<faculty_id>/add', methods=['GET','POST'])
+def faculty_add_event(faculty_id):
+    if request.method == 'POST':
+        title = request.form['title']
+        desc = request.form['description']
+        date = request.form['date']
+        venue = request.form['venue']
+        limit = int(request.form['limit'])
+        faculty = request.form['faculty']
+        phone = request.form['phone']
+        events.append({"title":title,"desc":desc,"date":date,"venue":venue,"limit":limit,"faculty":faculty,"phone":phone,"registered":[]})
+        flash("New event added successfully!")
+        return redirect(url_for('faculty_students', faculty_id=faculty_id))
+    return render_template_string('''
+    <html>
+    <head><title>Add Event</title></head>
+    <body style="text-align:center; background:#004080; color:white;">
+        <h2>Add New Event</h2>
+        <form method="post">
+            <input type="text" name="title" placeholder="Event Title" required><br>
+            <textarea name="description" placeholder="Event Description"></textarea><br>
+            <input type="date" name="date" required><br>
+            <input type="text" name="venue" placeholder="Venue" required><br>
+            <input type="number" name="limit" placeholder="Registration Limit" required><br>
+            <input type="text" name="faculty" placeholder="Faculty Name" required><br>
+            <input type="text" name="phone" placeholder="Faculty Phone" required><br><br>
+            <button type="submit">Add Event</button>
+        </form>
+        <a href="{{ url_for('faculty_students', faculty_id=faculty_id) }}"><button>Previous</button></a>
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            <ul style="color:yellow;">{% for msg in messages %}<li>{{msg}}</li>{% endfor %}</ul>
+          {% endif %}
+        {% endwith %}
+    </body>
+    </html>
+    ''', faculty_id=faculty_id)
+from flask import Flask
+from threading import Thread
+def run():
+    app.run(debug=False,use_reloader=False)
+Thread(target=run).start()
+
